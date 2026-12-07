@@ -1,0 +1,28 @@
+# Git
+.git/
+.gitignore
+
+# Visual Studio
+.vs/
+.vscode/
+
+# Compilaciones locales de .NET
+**/bin/
+**/obj/
+
+# Archivos temporales
+**/*.user
+**/*.suo
+**/*.cache
+
+# Secretos y variables de entorno
+.env
+.env.*
+secrets.json
+
+# Logs
+**/*.log
+
+# Otros archivos
+.DS_Store
+Thumbs.db

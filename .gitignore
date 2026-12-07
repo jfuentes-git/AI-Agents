@@ -1,0 +1,46 @@
+## .NET / Visual Studio
+bin/
+obj/
+out/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+## Publish & Service Dependencies (datos locales/usuario)
+**/Properties/PublishProfiles/*.pubxml.user
+**/Properties/serviceDependencies.*.json.user
+
+## Resultados de pruebas y cobertura
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+
+## Secretos y variables de entorno
+.env
+.env.*
+appsettings.*.local.json
+secrets.json
+
+## Bases de datos locales (SQLite)
+*.db
+*.db-shm
+*.db-wal
+
+## Editores y SO
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

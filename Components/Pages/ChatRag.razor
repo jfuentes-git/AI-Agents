@@ -1,0 +1,256 @@
+﻿@page "/chat-rag"
+
+@implements IDisposable; 
+@* @inject BlazorIA.Interfaz.IChatBot chatSession; *@
+@inject IJSRuntime JS;
+@using BlazorIA.DTOs;
+@using BlazorIA.Modelo
+@using BlazorIA.Utilidades
+@using BlazorIA.Interfaz
+
+<div class="chat-wrapper">
+    <h3 class="chat-titulo">Chat sobre Documentos Internos</h3>
+
+    <div class="chat-mensajes" @ref="contenedorMensajes">
+        @foreach (var MensajeChatUI in chatSession.Conversacion)
+        {  
+            <div class="mensaje @ObtenerClaseCSS(MensajeChatUI.Rol)">
+                <div class="mensaje-header">@ObtenerEtiqueta(MensajeChatUI.Rol)</div>
+                   @if (string.IsNullOrEmpty(MensajeChatUI.Texto))
+                    {
+                        <img src="loading/load_1.gif" style="width:100px;height:50px;" alt="Cargando..." />
+                    }
+                    @MensajeChatUI.Texto      
+            </div>
+
+            if (MensajeChatUI.ArchivosCitados.Any())
+            {
+                <div class="mensaje-citas">
+                    <div class="citas-titulo">Fuentes</div>
+
+                    <div class="citas-lista">
+                        @foreach(var archivo in MensajeChatUI.ArchivosCitados)
+                        {
+                            <a class="cita-card" href="@($"/documentos/{Uri.EscapeDataString(archivo.NombreArchivo)}")" target="_blank">
+                                 <div class="cita-card-titulo">@archivo.NombreArchivo</div>
+                                 <div class="cita-card-subtitulo">Ver documento</div>
+                            </a>
+
+                        }
+
+                    </div>
+                </div>
+
+
+            };
+        }
+
+        @if(chatSession.AprobacionPendiente is not null)
+        {
+            <div class="aprobacion-tool">
+
+                <h4>La IA desea ejecutar una acción sensible</h4>
+                <p><strong>Tool:</strong> @chatSession.AprobacionPendiente.NombreTool</p>   
+
+                @if(chatSession.AprobacionPendiente.Argumentos.Count > 0)
+                {
+                    <ul>
+                        @foreach(var argumento in chatSession.AprobacionPendiente.Argumentos)
+                        {
+                            <li><strong>@RegresaTextoM(argumento.Key):</strong> @RegresaTextoM(argumento.Value?.ToString())</li>
+                        }
+                    </ul>       
+                }
+                <div class="acciones-aprobacion">
+                    <button class="btn btn-success" @onclick="Aprobar" disabled="@chatSession.EstaProcesando">Aprobar</button>
+                    <button class="btn btn-danger" @onclick="Rechazar" disabled="@chatSession.EstaProcesando">Rechazar</button>
+                </div>
+
+            </div>
+
+        }
+    </div>
+
+    <EditForm Model="@modelo" OnValidSubmit="@Enviar">
+         <div class="entrada-chat">
+
+        <DataAnnotationsValidator />
+
+        <label for="modeloIA">Modelo de IA</label>
+
+    <div>
+            <InputSelect
+
+            id="modeloIA" 
+            class="form-select"
+            @bind-Value="modelo.ModeloIA"
+            disabled="@(chatSession.EstaProcesando || chatSession.AprobacionPendiente is not null)">
+
+            @foreach (var modeloia in modelosdisponibles)
+            {
+                <option value="@modeloia">@modeloia</option>
+            }
+
+            </InputSelect>
+   </div>
+            <ValidationMessage For="@(() => modelo.ModeloIA)" />
+          
+            <input class="form-control"
+            @bind="modelo.Texto"
+            @bind:event="oninput"
+            placeholder="Escribe tu mensaje..." />
+
+
+            <ValidationMessage For="@(() => modelo.Texto)" />
+
+            <button  type="submit"
+            class="btn btn-primary"
+            disabled="@DeshabilitarEnvio">
+                Enviar
+            </button>
+
+            <button  type="button"
+            class="btn btn-outline-secondary"
+            @onclick="Cancelar"
+            disabled="@(!chatSession.EstaProcesando)">
+                Cancelar
+            </button>
+
+        </div>
+    </EditForm>
+
+</div>
+
+@code 
+{
+    [Inject(Key = "chat-2")]
+    public IChatBot chatSession { get; set; } = null!;
+
+    private readonly ChatInputModel modelo = new();
+    private ElementReference contenedorMensajes;
+    private bool necesitaScroll;
+    private List<string> modelosdisponibles = ModelosIA.ObtenerModelosDisponibles().ToList();
+
+
+    private bool DeshabilitarEnvio => 
+         chatSession.EstaProcesando || 
+         chatSession.AprobacionPendiente is not null || 
+         string.IsNullOrWhiteSpace(modelo.Texto);
+
+
+    protected override void OnInitialized()
+    {
+        //Suscribirse al evento de cambio en la conversación del chat.
+        chatSession.OnChange += ManejarCambioChat;
+
+    }
+
+    private async void ManejarCambioChat()
+    {
+        necesitaScroll = true;
+
+        //Manda a Blazor a Actualizar el UI
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task Aprobar()
+    {
+        necesitaScroll = true;
+        await chatSession.ResolverAprobacionAsync(true);
+    }
+
+    private async Task Rechazar()
+    {
+        necesitaScroll = true;
+        await chatSession.ResolverAprobacionAsync(false);
+    }
+
+    private async Task Enviar()
+    {
+        var texto = modelo.Texto?.Trim();
+        var modeloia = modelo.ModeloIA?.Trim();
+
+        if (string.IsNullOrWhiteSpace(texto))
+        {
+            return;
+        }
+
+        modelo.Texto = string.Empty;  
+        necesitaScroll = true;
+
+        chatSession.SetearModelo(modeloia!);
+        await chatSession.EnviarMensajeAsync(texto);  
+
+    }
+
+    private Task Cancelar()
+    {
+        chatSession.CancelarRespuestaActual();
+        return Task.CompletedTask; 
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+
+        if (necesitaScroll)
+        {
+            necesitaScroll = false;
+
+            try
+            {
+                //Desplazarse al final del contenedor de mensajes
+                await JS.InvokeVoidAsync("chatScroll.scrollToBottom", contenedorMensajes);
+
+            }
+            catch (JSDisconnectedException)
+            { }
+
+            catch (ObjectDisposedException)
+            {
+                // El objeto ya fue liberado.
+            }
+
+        }
+    }
+
+    private string ObtenerEtiqueta(RolMensaje rol) => rol switch
+    {
+        RolMensaje.Sistema => "Sistema:",
+
+        RolMensaje.Usuario => "Tú:",
+
+        RolMensaje.IA => "IA:",  
+        _=> rol.ToString()
+    };
+
+    private string ObtenerClaseCSS(RolMensaje rol)=> rol switch
+    {
+        //El Prompt Inicial
+        RolMensaje.Sistema => "system",
+        //El Prompt del Usuario
+        RolMensaje.Usuario => "user",
+        //La Respuesta de la IA
+        RolMensaje.IA => "assistant",
+
+        _=> rol.ToString()
+
+    };
+
+    public void Dispose()
+    {
+        chatSession.OnChange -= ManejarCambioChat;
+    }
+
+
+    private string RegresaTextoM(string value)
+    {
+
+
+        if(string.IsNullOrWhiteSpace(value))
+            return "";
+
+        return value[0].ToString().ToUpper() + value.Substring(1);
+
+    }
+
+}

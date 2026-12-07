@@ -1,0 +1,17 @@
+[
+  {
+    "date": "2026-09-30",
+    "temperatureC": 25,
+    "summary": "Soleado"
+  },
+  {
+    "date": "2026-10-01",
+    "temperatureC": 22,
+    "summary": "Nublado"
+  },
+  {
+    "date": "2026-10-02",
+    "temperatureC": 18,
+    "summary": "Lluvioso"
+  }
+]

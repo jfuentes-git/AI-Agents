@@ -1,0 +1,30 @@
+﻿@page "/SurveyPrompt/{Title}"
+@page "/SurveyPrompt/{Id:int}"
+
+<div class="container"
+    style="
+     border-width:1px; 
+     border-style:dashed; 
+     border-color:black; 
+     justify-content:left;
+     margin-top:20px;
+     background-color:gray">
+
+    <h3>SurveyPrompt</h3>
+    <h3>Titulo: @Title</h3>
+    <p>Este es un componente incrustrado.</p>
+    @if (Id.HasValue)
+    {
+        <p>Parámetro recibido: @Id</p>
+    }
+
+</div>
+
+
+@code {
+    [Parameter]
+    public int? Id { get; set; }
+
+    [Parameter]
+    public string Title { get; set; } = string.Empty;
+}
